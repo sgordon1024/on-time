@@ -1,0 +1,13 @@
+# On Time push helper. Secrets are set with `npx wrangler secret put`, never in this file.
+name = "on-time-push"
+main = "worker.js"
+compatibility_date = "2026-06-01"
+
+[vars]
+ALLOWED_ORIGINS = "https://sgordon1024.github.io,http://localhost:4850"
+VAPID_SUBJECT = "https://sgordon1024.github.io/on-time/"
+VAPID_PUBLIC = "BB-Q-Vm3y0B0Xq1T9y0gnv78sJ7orOr5nOIUuxoiOExdZizT-caeF9h9wT2qQM93ipww5wTg3_iv7r_5PoC2u-M"
+
+[[kv_namespaces]]
+binding = "SUBS"
+id = "REPLACE_WITH_KV_ID"
