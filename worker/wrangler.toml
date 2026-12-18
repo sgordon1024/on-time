@@ -6,8 +6,14 @@ compatibility_date = "2026-06-01"
 [vars]
 ALLOWED_ORIGINS = "https://sgordon1024.github.io,http://localhost:4850"
 VAPID_SUBJECT = "https://sgordon1024.github.io/on-time/"
+TIMEZONE = "America/Los_Angeles"
+REMIND_HOURS = "10,18"
 VAPID_PUBLIC = "BB-Q-Vm3y0B0Xq1T9y0gnv78sJ7orOr5nOIUuxoiOExdZizT-caeF9h9wT2qQM93ipww5wTg3_iv7r_5PoC2u-M"
 
 [[kv_namespaces]]
 binding = "SUBS"
-id = "REPLACE_WITH_KV_ID"
+id = "a5d0658b9a1f442f8484921763cf66a6"
+
+# Hourly. The worker only pings in the last 2 days before a deadline, at REMIND_HOURS local time.
+[triggers]
+crons = ["0 * * * *"]

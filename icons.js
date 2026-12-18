@@ -6,6 +6,7 @@ const P = {
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   checkCircle: '<circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16.2 9.6"/>',
   late: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5"/><path d="M12 16.2v.3"/>',
+  alert: '<path d="M10.3 4.6L2.9 17.5A2 2 0 0 0 4.6 20.5h14.8a2 2 0 0 0 1.7-3L13.7 4.6a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4.5"/><path d="M12 17.2v.3"/>',
   next: '<circle cx="12" cy="12" r="9"/><path d="M10.5 8.5l3.5 3.5-3.5 3.5"/>',
   bell: '<path d="M6 16.5v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 21a2.2 2.2 0 0 0 4 0"/>',
   bellOff: '<path d="M8.5 5.6A6 6 0 0 1 18 11.5v5l1.5 2H9"/><path d="M6 11.5v5l-1.5 2h2"/><path d="M10 21a2.2 2.2 0 0 0 4 0"/><path d="M3.5 3.5l17 17"/>',

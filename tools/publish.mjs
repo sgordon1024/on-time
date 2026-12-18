@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { celebration } from '../score.js';
+import { celebration, cards, currentStreak } from '../score.js';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const home = process.env.ONTIME_HOME || path.join(process.env.HOME, '.config', 'on-time');
@@ -50,6 +50,8 @@ const owner = {
   utilization: source.utilization,
   hours: source.hours,
   managerPreview: manager,
+  submitUrl: source.submitUrl,
+  remindHours: source.remindHours,
 };
 
 export const normalize = (p) => p.toLowerCase().trim().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '');
@@ -78,6 +80,17 @@ if (crypto.getRandomValues(new Uint8Array(1))[0] & 1) boxes.reverse();
 const vault = { v: 1, kdf: { name: 'PBKDF2-SHA256', salt: secrets.kdf.salt, iterations: secrets.kdf.iterations }, boxes };
 fs.writeFileSync(path.join(root, 'data', 'vault.json'), JSON.stringify(vault) + '\n');
 console.log(`data/vault.json written (as of ${source.asOf}, ${source.weeks.length} cards)`);
+
+// Tell the push helper which card is open, so weekend pings and the app's status stay in step.
+if (secrets.workerUrl && source.next) {
+  const res = await fetch(`${secrets.workerUrl}/status`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${secrets.adminToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'set', card: source.next, submitted: false, streak: currentStreak(cards(source)) }),
+  });
+  const out = await res.json().catch(() => ({}));
+  console.log('Open card:', res.status, out.status ? `${out.status.card.start} due ${out.status.card.due}, submitted ${out.status.submitted}` : JSON.stringify(out));
+}
 
 if (process.argv.includes('--notify')) {
   if (!secrets.workerUrl) { console.log('No push helper yet, skipped the ping.'); process.exit(0); }

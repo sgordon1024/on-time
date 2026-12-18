@@ -167,10 +167,18 @@ function nextQuarter(q) {
   return n === 4 ? `Q1 ${y + 1}` : `Q${n + 1} ${y}`;
 }
 
+// ?now=2027-01-10T20:00 previews the app at another time. It changes only what's shown.
+const NOW_OVERRIDE = (() => {
+  const v = new URLSearchParams(location.search).get('now');
+  const d = v ? new Date(v) : null;
+  return d && !Number.isNaN(d.getTime()) ? d : null;
+})();
+const nowTime = () => NOW_OVERRIDE || new Date();
+
 function daysUntil(day) {
   const [y, m, d] = day.split('-').map(Number);
   const target = new Date(y, m - 1, d);
-  const now = new Date();
+  const now = nowTime();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   return Math.round((target - today) / 86400000);
 }
@@ -307,6 +315,197 @@ function celebrateNew(view, list, message) {
   setTimeout(() => { confetti(); toast(message); }, 450);
 }
 
+// ---------- Submit status (owner) ----------
+
+const LIVE_STORE = 'ontime.live.v1';
+let live = (() => { try { return JSON.parse(localStorage.getItem(LIVE_STORE)); } catch { return null; } })();
+let ticker = null;
+
+function setLive(status) {
+  live = status;
+  try { localStorage.setItem(LIVE_STORE, JSON.stringify(status)); } catch { /* private mode */ }
+}
+
+function localDay(day, endOfDay = false) {
+  const [y, m, d] = day.split('-').map(Number);
+  return endOfDay ? new Date(y, m - 1, d, 23, 59, 59, 999) : new Date(y, m - 1, d);
+}
+
+function dayBefore(day) {
+  const d = localDay(day);
+  d.setDate(d.getDate() - 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function markedSubmitted(data) {
+  return Boolean(data.next && live && live.card && live.card.start === data.next.start && live.submitted);
+}
+
+// How urgent the open card is: done, open, soon, today, warn, critical or late.
+function submitState(data) {
+  const n = data.next;
+  if (!n) return { level: 'done' };
+  if (markedSubmitted(data)) return { level: 'done', marked: true };
+  const now = nowTime();
+  const start = localDay(n.start), due = localDay(n.due, true);
+  if (now < start) return { level: 'done' };
+  if (now > due) return { level: 'late' };
+  const base = { elapsed: (now - start) / (due - start), msLeft: due - now };
+  const toDue = daysUntil(n.due), toPlan = daysUntil(n.plan);
+  if (toDue <= 0) return { ...base, level: 'critical' };
+  if (toDue === 1) return { ...base, level: 'warn' };
+  if (toPlan <= 0) return { ...base, level: 'today' };
+  if (toPlan === 1) return { ...base, level: 'soon' };
+  return { ...base, level: 'open' };
+}
+
+function leftText(ms) {
+  const m = Math.max(0, Math.floor(ms / 60000));
+  const h = Math.floor(m / 60);
+  return h ? `${h}h ${m % 60}m` : `${m}m`;
+}
+
+const hourLabel = (h) => (h === 0 ? '12 AM' : h < 12 ? `${h} AM` : h === 12 ? 'noon' : `${h - 12} PM`);
+
+function pingLine(data, st) {
+  const n = data.next, hrs = data.remindHours || [];
+  const all = hrs.map(hourLabel).join(' and ');
+  if (st.level === 'warn') return `Pings at ${all} today and tomorrow until it's in.`;
+  if (st.level === 'critical') {
+    const h = nowTime().getHours();
+    const left = hrs.filter((x) => x > h);
+    return left.length ? `One more ping at ${hourLabel(left[0])} if it's still not in.` : 'Last ping sent. Midnight is the deadline.';
+  }
+  return `Not in by ${S.weekday(dayBefore(n.due))}? Pings ${S.weekday(dayBefore(n.due))} and ${S.weekday(n.due)} at ${all}.`;
+}
+
+function statusCard(data, st) {
+  const n = data.next;
+  const r = n ? S.range(n.start, n.end) : '';
+  const planDay = n ? `${S.weekday(n.plan)}, ${S.shortDate(n.plan)}` : '';
+  const done = S.submitted(S.cards(data));
+  const lastIn = done.length ? done[done.length - 1] : null;
+  const c = {
+    done: st.marked
+      ? { icon: 'checkCircle', eyebrow: 'Submitted', title: `${r} is in`, sub: 'Marked from your phone. The scoreboard catches up after the next check.' }
+      : { icon: 'checkCircle', eyebrow: 'Submitted', title: 'All caught up', sub: `${lastIn ? `Everything through ${S.shortDate(lastIn.end)} is in.` : ''}${n ? ` Next up: ${r}, submit ${planDay}.` : ''}` },
+    open: { icon: 'clock', eyebrow: 'Not submitted', title: `${r} isn't in yet`, sub: n ? `Submit ${planDay}. ${plural(Math.max(0, daysUntil(n.plan)), 'day')} to go.` : '' },
+    soon: { icon: 'clock', eyebrow: 'Not submitted', title: 'Submit tomorrow', sub: `${r} goes in ${planDay}. It's due ${n && S.weekday(n.due)} night.` },
+    today: { icon: 'alert', eyebrow: 'Not submitted', title: 'Submit today', sub: `Today is submit day for ${r}. Two minutes and it's done.` },
+    warn: { icon: 'alert', eyebrow: 'Not submitted', title: 'Due tomorrow night', sub: `${r} still isn't in. Submit it now and skip the pings.` },
+    critical: { icon: 'alert', eyebrow: 'Not submitted', title: 'Due tonight', sub: `${r} is due at midnight.` },
+  }[st.level];
+  const urgent = ['today', 'warn', 'critical'].includes(st.level);
+  const hours = (data.remindHours || []).map(hourLabel).join(' and ');
+  return `
+    <section class="card status lvl-${st.level} span-2" id="status" aria-labelledby="status-h">
+      <div class="status-row">
+        <span class="status-icon">${icon(c.icon)}</span>
+        <div class="status-copy">
+          <p class="status-eyebrow">${c.eyebrow}</p>
+          <h2 class="status-title" id="status-h">${esc(c.title)}</h2>
+          ${st.level === 'critical' ? `<p class="status-left"><b data-left>${leftText(st.msLeft)}</b> left</p>` : ''}
+          <p class="status-sub">${esc(c.sub)}</p>
+        </div>
+      </div>
+      ${st.level !== 'done' ? `<div class="timebar" aria-hidden="true"><i style="width:${Math.min(100, st.elapsed * 100).toFixed(1)}%"></i></div>` : ''}
+      ${st.level !== 'done' && data.submitUrl ? `
+        <div class="status-actions">
+          <a class="btn ${urgent ? 'primary' : 'ghost'} submit-btn" href="${esc(data.submitUrl)}" target="_blank" rel="noopener">${icon('next')}<span>Submit my time</span></a>
+          <button type="button" class="linkish" data-mark>Already submitted? Mark it in</button>
+        </div>
+        <div class="status-confirm" hidden>
+          <p><b>Did it go through?</b></p>
+          <div class="confirm-row"><button type="button" class="btn primary" data-yes>${icon('check')}<span>Yes, it's in</span></button><button type="button" class="btn ghost" data-no>Not yet</button></div>
+          <p class="err" role="alert"></p>
+        </div>` : ''}
+      ${st.level !== 'done' && data.push && hours ? `<p class="status-pings">${icon('bell')}<span>${pingLine(data, st)}</span></p>` : ''}
+    </section>`;
+}
+
+function wireSubmit(data, root) {
+  const confirm = root && root.querySelector('.status-confirm');
+  if (!confirm) return;
+  const show = () => { confirm.hidden = false; confirm.querySelector('[data-yes]').focus({ preventScroll: true }); };
+  root.querySelector('.submit-btn')?.addEventListener('click', () => setTimeout(show, 1200));
+  root.querySelector('[data-mark]')?.addEventListener('click', show);
+  root.querySelector('[data-no]')?.addEventListener('click', () => { confirm.hidden = true; });
+  root.querySelector('[data-yes]').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    const err = confirm.querySelector('.err');
+    btn.disabled = true;
+    err.textContent = '';
+    try {
+      if (!data.push) throw new Error('no helper');
+      const res = await fetch(`${data.push.url}/status`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ audience: 'owner', token: data.push.token, action: 'mark', start: data.next.start }),
+      });
+      const out = await res.json();
+      if (!res.ok) throw new Error(out.error || String(res.status));
+      setLive(out.status);
+      renderOwner(data);
+      scrollTo(0, 0);
+      setTimeout(() => { confetti(); toast(`${icon('checkCircle')} <b>Nice.</b> It's in.`); }, 300);
+    } catch {
+      btn.disabled = false;
+      err.textContent = "Couldn't save that. Check your connection and try again.";
+    }
+  });
+}
+
+async function refreshLive(data) {
+  if (!data.push || !data.next) return;
+  try {
+    const res = await fetch(`${data.push.url}/status`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ audience: 'owner', token: data.push.token, action: 'get' }),
+    });
+    if (!res.ok) return;
+    const { status } = await res.json();
+    const before = `${submitState(data).level}${markedSubmitted(data)}`;
+    setLive(status);
+    const view = document.body.dataset.view;
+    if ((view === 'owner' || view === 'late') && `${submitState(data).level}${markedSubmitted(data)}` !== before) renderOwner(data);
+  } catch { /* offline: keep what we have */ }
+}
+
+function startTicker(data) {
+  clearInterval(ticker);
+  const level = submitState(data).level;
+  ticker = setInterval(() => {
+    const view = document.body.dataset.view;
+    if (view !== 'owner' && view !== 'late') { clearInterval(ticker); return; }
+    const st = submitState(data);
+    if (st.level !== level) { renderOwner(data); return; }
+    const left = document.querySelector('[data-left]');
+    if (left) left.textContent = leftText(st.msLeft);
+    const bar = document.querySelector('.timebar i');
+    if (bar && st.elapsed != null) bar.style.width = `${Math.min(100, st.elapsed * 100).toFixed(1)}%`;
+  }, 30000);
+}
+
+// Late: everything else goes away until the card is in.
+function renderLockdown(data) {
+  document.body.dataset.view = 'late';
+  const n = data.next;
+  app.innerHTML = `
+    <main class="lockdown" aria-labelledby="ld-h">
+      <div class="ld-card" id="ld">
+        <span class="ld-icon">${icon('late')}</span>
+        <h1 id="ld-h">Your timecard is late</h1>
+        <p>${S.range(n.start, n.end)} was due ${S.weekday(n.due)}, ${S.shortDate(n.due)}. Everything else is off until it's in.</p>
+        <a class="btn ld-btn submit-btn" href="${esc(data.submitUrl || '#')}" target="_blank" rel="noopener">${icon('next')}<span>Submit my time</span></a>
+        <div class="status-confirm" hidden>
+          <p><b>Did it go through?</b></p>
+          <div class="confirm-row"><button type="button" class="btn ld-yes" data-yes>${icon('check')}<span>Yes, it's in</span></button></div>
+          <p class="err" role="alert"></p>
+        </div>
+      </div>
+    </main>`;
+  wireSubmit(data, document.getElementById('ld'));
+}
+
 // ---------- Owner's view ----------
 
 function streakDots(list) {
@@ -328,6 +527,9 @@ function ring(rate, goal, size = 132) {
 }
 
 function renderOwner(data) {
+  const st = submitState(data);
+  startTicker(data);
+  if (st.level === 'late') { renderLockdown(data); return; }
   document.body.dataset.view = 'owner';
   const list = S.cards(data);
   const streak = S.currentStreak(list), best = S.bestStreak(list);
@@ -348,6 +550,7 @@ function renderOwner(data) {
   app.innerHTML = `
     ${header(data, `<button class="chip-btn" data-act="preview">${icon('eye')}<span>${esc(data.manager)}'s view</span></button><button class="icon-btn" data-act="lock" aria-label="Lock">${icon('lock')}</button>`)}
     <main class="grid">
+      ${statusCard(data, st)}
       <section class="card hero-streak span-2" aria-labelledby="streak-h">
         <div class="streak-row">
           <div class="flame-wrap">${icon('flame', 'flame')}<b class="streak-num" id="streak-h">${streak}</b></div>
@@ -438,6 +641,7 @@ function renderOwner(data) {
   if (data.utilization) utilChart(document.getElementById('util-chart'), data);
   animateIn();
   wirePush(data);
+  wireSubmit(data, document.getElementById('status'));
   app.querySelector('[data-act="lock"]').addEventListener('click', lock);
   app.querySelector('[data-act="preview"]').addEventListener('click', () => renderManager(data.managerPreview, { preview: data }));
   const last = xp.filter((l) => l.xp).slice(-1)[0];
@@ -542,8 +746,11 @@ function animateIn() {
 }
 
 function render(data) {
-  if (data.view === 'owner') renderOwner(data);
-  else renderManager(data);
+  if (data.view === 'owner') {
+    renderOwner(data);
+    refreshLive(data);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshLive(data); });
+  } else renderManager(data);
 }
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

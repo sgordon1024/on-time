@@ -133,6 +133,7 @@ h1, h2, h3, p { margin: 0; }
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; padding-top: 8px; }
   .span-2 { grid-column: span 2; }
   body[data-view="owner"] .grid > * { order: 10; }
+  body[data-view="owner"] .grid > .status { order: 0; }
   body[data-view="owner"] .grid > .hero-streak { order: 1; grid-column: auto; }
   body[data-view="owner"] .grid > .goal-card { order: 2; }
   body[data-view="owner"] .grid > .quest { order: 3; }
@@ -152,6 +153,79 @@ h1, h2, h3, p { margin: 0; }
 .count { font-size: 13px; color: var(--ink-2); font-weight: 600; font-variant-numeric: tabular-nums; }
 .eyebrow { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--ink-2); letter-spacing: 0.01em; margin-bottom: 6px; }
 .foot { max-width: 1040px; margin: 0 auto; padding: 8px 20px max(28px, env(safe-area-inset-bottom)); font-size: 13px; color: var(--ink-3); text-align: center; }
+
+/* ---------- Owner: submit status ---------- */
+.status { --hue: var(--ink-3); position: relative; }
+.status-row { display: flex; gap: 14px; align-items: flex-start; }
+.status-icon { flex: none; width: 54px; height: 54px; border-radius: 16px; display: grid; place-items: center; background: var(--line); color: var(--ink-2); }
+.status-icon .ic { width: 28px; height: 28px; }
+.status-copy { min-width: 0; }
+.status-eyebrow { font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); }
+.card .status-title { font: 800 27px/1.12 var(--round); letter-spacing: -0.02em; margin-top: 3px; }
+.status-left { margin-top: 8px; font-size: 16px; font-weight: 700; }
+.status-left b { font: 800 44px/1 var(--round); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; margin-right: 4px; }
+.status-sub { margin-top: 6px; color: var(--ink-2); font-size: 15.5px; }
+.timebar { height: 8px; border-radius: 999px; background: color-mix(in srgb, var(--hue) 18%, var(--line)); overflow: hidden; margin-top: 16px; }
+.timebar i { display: block; height: 100%; border-radius: inherit; background: var(--hue); transition: width 0.6s ease; }
+.status-actions { display: flex; gap: 8px 18px; align-items: center; flex-wrap: wrap; margin-top: 16px; }
+.status-actions .btn, .ld-btn { text-decoration: none; }
+.linkish { background: none; border: 0; padding: 8px 0; color: var(--ink-2); font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.status-confirm { margin-top: 14px; padding: 14px; border-radius: 16px; background: color-mix(in srgb, var(--hue) 10%, var(--card)); border: 1px solid color-mix(in srgb, var(--hue) 30%, transparent); display: grid; gap: 10px; }
+.status-confirm[hidden] { display: none; }
+.confirm-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.status-pings { margin-top: 12px; font-size: 13.5px; color: var(--ink-2); display: flex; gap: 6px; align-items: flex-start; }
+.status-pings .ic { margin-top: 2px; }
+
+.status.lvl-done { --hue: var(--c-new); background: radial-gradient(120% 140% at 0% 0%, var(--wash), transparent 70%), var(--card); }
+.status.lvl-done .status-icon { background: var(--c-new); color: #fff; }
+.status.lvl-done .status-eyebrow { color: var(--ok-ink); }
+.status.lvl-open { --hue: #8a8e86; }
+.status.lvl-soon { --hue: #e0a400; background: color-mix(in srgb, #f2b400 12%, var(--card)); border-color: color-mix(in srgb, #f2b400 45%, transparent); }
+.status.lvl-soon .status-icon { background: color-mix(in srgb, #f2b400 30%, var(--card)); color: #8a6200; }
+.status.lvl-today { --hue: #f29900; background: color-mix(in srgb, #f29900 18%, var(--card)); border: 2px solid #f29900; }
+.status.lvl-today .status-icon { background: #f29900; color: #261800; }
+.status.lvl-warn { --hue: #f26a1b; background: color-mix(in srgb, #f26a1b 24%, var(--card)); border: 2px solid #f26a1b; }
+.status.lvl-warn .status-icon { background: #f26a1b; color: #fff; }
+.status.lvl-warn .status-eyebrow { color: #c2410c; }
+.status.lvl-critical { --hue: #fff; background: #b3261e; border: 2px solid #b3261e; color: #fff; }
+.status.lvl-critical .status-icon { background: rgba(255, 255, 255, 0.18); color: #fff; }
+.status.lvl-critical .status-eyebrow, .status.lvl-critical .status-sub, .status.lvl-critical .status-pings, .status.lvl-critical .linkish { color: rgba(255, 255, 255, 0.9); }
+.status.lvl-critical .timebar { background: rgba(255, 255, 255, 0.25); }
+.status.lvl-critical .btn.primary { background: #fff; color: #8f1d16; }
+.status.lvl-critical .btn.ghost { color: #fff; border-color: rgba(255, 255, 255, 0.5); }
+.status.lvl-critical .status-confirm { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.3); }
+.status.lvl-critical .err { color: #fff; }
+@media (prefers-color-scheme: dark) {
+  .status.lvl-soon .status-icon { color: #ffd560; }
+  .status.lvl-warn .status-eyebrow { color: #ffa36b; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .status.lvl-warn .status-icon { animation: nudge 2.4s ease-in-out infinite; }
+  .status.lvl-critical { animation: alarm 1.8s ease-out infinite; }
+}
+@keyframes nudge { 0%, 70%, 100% { transform: none; } 75% { transform: rotate(-8deg); } 85% { transform: rotate(8deg); } 92% { transform: rotate(-4deg); } }
+@keyframes alarm { 0% { box-shadow: 0 0 0 0 rgba(179, 38, 30, 0.55); } 100% { box-shadow: 0 0 0 18px rgba(179, 38, 30, 0); } }
+
+/* ---------- Owner: late lockdown ---------- */
+body[data-view="late"] {
+  color: #fff;
+  background: linear-gradient(125deg, #d1172b 0%, #2a4fd6 50%, #d1172b 100%);
+  background-size: 260% 260%;
+  animation: lateshift 9s ease-in-out infinite;
+}
+@keyframes lateshift { 0% { background-position: 0% 30%; } 50% { background-position: 100% 70%; } 100% { background-position: 0% 30%; } }
+.lockdown { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: max(28px, env(safe-area-inset-top)) 22px max(28px, env(safe-area-inset-bottom)); }
+.ld-card { width: 100%; max-width: 420px; text-align: center; }
+.ld-icon { width: 84px; height: 84px; border-radius: 999px; background: rgba(255, 255, 255, 0.16); display: grid; place-items: center; margin: 0 auto 20px; }
+.ld-icon .ic { width: 44px; height: 44px; color: #fff; }
+.lockdown h1 { font: 800 38px/1.08 var(--round); letter-spacing: -0.025em; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.18); }
+.lockdown p { color: rgba(255, 255, 255, 0.92); margin-top: 12px; font-size: 17px; }
+.ld-btn { margin-top: 30px; width: 100%; height: 62px; font-size: 19px; background: #fff; color: #9b1022; border-radius: 18px; box-shadow: 0 12px 34px rgba(0, 0, 0, 0.28); }
+.lockdown .status-confirm { --hue: #fff; background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.3); color: #fff; text-align: center; }
+.lockdown .status-confirm p { margin: 0; }
+.lockdown .confirm-row { justify-content: center; }
+.ld-yes { background: #fff; color: #1f3a9a; width: 100%; }
+.lockdown .err { color: #fff; }
 
 /* ---------- Owner: streak hero ---------- */
 .hero-streak { background: radial-gradient(120% 140% at 0% 0%, var(--wash), transparent 60%), var(--card); }
