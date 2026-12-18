@@ -1,5 +1,5 @@
 // On Time service worker: works offline, keeps data fresh, shows pings.
-const CACHE = 'ontime-v2';
+const CACHE = 'ontime-v3';
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'score.js', 'charts.js', 'icons.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/apple-touch-icon.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {

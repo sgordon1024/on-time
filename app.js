@@ -210,7 +210,7 @@ async function wirePush(data) {
   const el = document.querySelector('#push .push-body');
   if (!el) return;
   if (isIOS && !standalone) {
-    el.innerHTML = `<p class="steps">Add On Time to your Home Screen first. Tap ${icon('share', 'inline')} <b>Share</b>, then ${icon('plusSquare', 'inline')} <b>Add to Home Screen</b>. Open it from there and turn pings on.</p>`;
+    el.innerHTML = `<p class="steps">Add On Time to your Home Screen first. Tap ${icon('share', 'inline')} <b>Share</b> (in Safari's ··· menu on newer iPhones), then ${icon('plusSquare', 'inline')} <b>Add to Home Screen</b>. Open it from there and turn pings on.</p>`;
     return;
   }
   if (!pushSupported) {
@@ -232,9 +232,15 @@ async function wirePush(data) {
     b.disabled = true;
     try {
       if (b.dataset.push === 'on') {
-        const perm = await Notification.requestPermission();
-        if (perm !== 'granted') return draw(false, 'Pings are blocked. Allow notifications for On Time in Settings, then try again.');
-        const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64u(data.push.vapidPublic) });
+        // Subscribe straight from the tap. Safari needs the tap's user gesture for this
+        // and asks for notification permission itself; asking first would use the gesture up.
+        let sub;
+        try {
+          sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64u(data.push.vapidPublic) });
+        } catch (err) {
+          if (Notification.permission === 'denied') return draw(false, 'Pings are blocked. Allow notifications for On Time in Settings, then try again.');
+          throw err;
+        }
         const res = await fetch(`${data.push.url}/subscribe`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ audience: data.view, token: data.push.token, subscription: sub.toJSON() }),
@@ -253,8 +259,9 @@ async function wirePush(data) {
         }
         draw(false);
       }
-    } catch {
-      draw(false, "Couldn't turn pings on. Try again in a minute.");
+    } catch (err) {
+      const why = err && (err.name === 'Error' ? err.message : err.name);
+      draw(false, `Couldn't turn pings on${why ? ` (${why})` : ''}. Try again in a minute.`);
     }
   });
 }
