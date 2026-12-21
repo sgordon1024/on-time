@@ -96,7 +96,7 @@ export async function sendPush(subscription, message, vapid, subject) {
       'Content-Encoding': 'aes128gcm',
       'Content-Type': 'application/octet-stream',
       TTL: '86400',
-      Urgency: 'normal',
+      Urgency: 'high', // iPhones can hold back normal-priority pings; reminders must arrive on time.
     },
     body,
   });
