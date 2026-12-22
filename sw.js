@@ -1,6 +1,6 @@
 // On Time service worker: works offline, keeps data fresh, shows pings.
-const CACHE = 'ontime-v5';
-const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'score.js', 'charts.js', 'icons.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/apple-touch-icon.png', 'icons/icon-512.png'];
+const CACHE = 'ontime-v6';
+const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'score.js', 'charts.js', 'icons.js', 'badges.js', 'vendor/lottie_light.min.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/apple-touch-icon.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
   // cache: 'reload' skips the browser's HTTP cache, so a new version never installs old files.

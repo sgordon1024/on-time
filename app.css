@@ -16,6 +16,8 @@
   --late-ink: #b3261e;
   --late-wash: rgba(179, 38, 30, 0.08);
   --todo-ink: #a3460c;
+  --rare-ink: #7a5600;
+  --epic-ink: #6d35d6;
   --gold: #f2b400;
   --flame-a: #ffb627;
   --flame-b: #ff5b1f;
@@ -45,6 +47,8 @@
     --late-ink: #ff8a80;
     --late-wash: rgba(255, 138, 128, 0.1);
     --todo-ink: #ffab73;
+    --rare-ink: #f5cd5b;
+    --epic-ink: #c9adff;
     --shadow: none;
   }
 }
@@ -163,6 +167,8 @@ h1, h2, h3, p { margin: 0; }
 .card-head h2 .ic { color: var(--ink-2); }
 .count { font-size: 13px; color: var(--ink-2); font-weight: 600; font-variant-numeric: tabular-nums; }
 .eyebrow { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--ink-2); letter-spacing: 0.01em; margin-bottom: 6px; }
+.foot .credit { font-size: 12px; }
+.foot .credit a { color: inherit; }
 .foot { max-width: 1040px; margin: 0 auto; padding: 8px 20px max(28px, env(safe-area-inset-bottom)); font-size: 13px; color: var(--ink-3); text-align: center; }
 
 /* ---------- Owner: submit status ---------- */
@@ -290,19 +296,152 @@ body[data-view="late"] {
 .goal-copy h2 { font-size: 19px; }
 .goal-copy p { margin-top: 6px; font-size: 15px; }
 
-/* ---------- Owner: badges ---------- */
-.next-badge { font-size: 14px; margin: -2px 0 14px; }
-.badge-grid { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
-.badge { display: grid; justify-items: center; text-align: center; gap: 4px; padding: 14px 10px 12px; border-radius: 18px; background: var(--bg); border: 1px solid var(--line); }
-.badge b { font: 700 14px/1.2 var(--round); }
-.badge .muted { font-size: 12px; line-height: 1.3; }
-.badge-icon { position: relative; width: 52px; height: 52px; border-radius: 999px; display: grid; place-items: center; background: var(--line); color: var(--ink-3); margin-bottom: 4px; }
-.badge-icon > .ic { width: 26px; height: 26px; }
-.badge.got .badge-icon { background: linear-gradient(145deg, var(--accent), var(--c-new)); color: var(--accent-ink); box-shadow: 0 6px 16px rgba(106, 158, 18, 0.28); }
-.badge.got { background: var(--wash); border-color: transparent; }
-.badge:not(.got) b { color: var(--ink-2); }
-.badge-lock { position: absolute; right: -2px; bottom: -2px; width: 22px; height: 22px; border-radius: 999px; background: var(--card); border: 1px solid var(--line-2); display: grid; place-items: center; }
-.badge-lock .ic { width: 12px; height: 12px; stroke-width: 2.4; }
+/* ---------- Owner: badges, as peelable holographic stickers ---------- */
+@property --peel { syntax: '<length>'; inherits: true; initial-value: 0px; }
+@property --spin { syntax: '<angle>'; inherits: true; initial-value: 0deg; }
+
+.next-badge { font-size: 14px; margin: -2px 0 18px; }
+.badge-grid { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 22px 12px; }
+.badge { position: relative; display: grid; justify-items: center; align-content: start; text-align: center; gap: 4px; padding-top: 8px; }
+.badge-name { font: 700 15px/1.2 var(--round); margin-top: 10px; }
+.badge-hint { font-size: 12.5px; line-height: 1.3; max-width: 22ch; }
+.badge.locked .badge-name { color: var(--ink-2); }
+
+/* Rarity */
+.tier-tag { font: 800 10.5px/1 var(--round); letter-spacing: 0.08em; text-transform: uppercase; padding: 4px 8px; border-radius: 999px; }
+.tier-common .tier-tag { color: var(--ink-2); background: var(--line); }
+.tier-rare .tier-tag { color: var(--rare-ink); background: color-mix(in srgb, var(--gold) 24%, transparent); }
+.tier-epic .tier-tag { color: var(--epic-ink); background: color-mix(in srgb, #8b5cf6 16%, transparent); }
+.tier-legendary .tier-tag { color: #3b0a4a; background: linear-gradient(100deg, #ffc8ef, #d9ccff 35%, #c3ecff 65%, #c6f8e2); }
+
+/* The sticker */
+.sticker {
+  --size: 112px; --rim: 6px; --rad: 26px; --mx: 50%; --my: 50%; --rx: 0deg; --ry: 0deg; --lift: 0px;
+  position: relative; display: block; width: var(--size); height: var(--size); padding: 0; border: 0; background: none;
+  border-radius: var(--rad); cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transform: perspective(600px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(var(--lift));
+  filter: drop-shadow(0 1px 1.5px rgba(20, 24, 16, 0.16)) drop-shadow(0 6px 12px rgba(20, 24, 16, 0.10));
+  transition: --peel 0.5s cubic-bezier(0.25, 0.9, 0.3, 1.2), transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.4s;
+}
+.sticker:focus-visible { outline: 3px solid var(--c-new); outline-offset: 5px; }
+.sticker.lift { transition: --peel 0.5s cubic-bezier(0.25, 0.9, 0.3, 1.2), transform 0.12s linear, filter 0.4s; }
+.got .sticker.lift { --peel: 30px; --lift: -6px; filter: drop-shadow(0 3px 3px rgba(20, 24, 16, 0.14)) drop-shadow(0 18px 22px rgba(20, 24, 16, 0.20)); }
+.locked .sticker.lift { --lift: -3px; }
+
+/* Die-cut body with a white rim. The peeled corner is cut away and folded back as the flap. */
+.sticker-cut { position: absolute; inset: 0; border-radius: var(--rad); background: #fbfbf8; overflow: hidden; }
+.sticker[data-corner="br"] .sticker-cut { clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--peel)), calc(100% - var(--peel)) 100%, 0 100%); }
+.sticker[data-corner="bl"] .sticker-cut { clip-path: polygon(0 0, 100% 0, 100% 100%, var(--peel) 100%, 0 calc(100% - var(--peel))); }
+.sticker[data-corner="tr"] .sticker-cut { clip-path: polygon(0 0, calc(100% - var(--peel)) 0, 100% var(--peel), 100% 100%, 0 100%); }
+.sticker[data-corner="tl"] .sticker-cut { clip-path: polygon(var(--peel) 0, 100% 0, 100% 100%, 0 100%, 0 var(--peel)); }
+.flap { position: absolute; width: var(--peel); height: var(--peel); pointer-events: none; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.3)); }
+.flap::before { content: ''; position: absolute; inset: 0; background: linear-gradient(var(--fold), #b4b4ac 50%, #e6e6df 63%, #fdfdfb 100%); clip-path: var(--flap); }
+.sticker[data-corner="br"] .flap { right: 0; bottom: 0; --fold: to top left; --flap: polygon(0 0, 100% 0, 0 100%); }
+.sticker[data-corner="bl"] .flap { left: 0; bottom: 0; --fold: to top right; --flap: polygon(0 0, 100% 0, 100% 100%); }
+.sticker[data-corner="tr"] .flap { right: 0; top: 0; --fold: to bottom left; --flap: polygon(0 0, 0 100%, 100% 100%); }
+.sticker[data-corner="tl"] .flap { left: 0; top: 0; --fold: to bottom right; --flap: polygon(100% 0, 100% 100%, 0 100%); }
+
+.foil, .glitter, .shine, .sweep { position: absolute; inset: var(--rim); border-radius: calc(var(--rad) - var(--rim)); pointer-events: none; }
+
+/* Foil by rarity: pearl, gold, holographic rainbow, oil slick. The pointer moves the light. */
+.tier-common .foil { background:
+  linear-gradient(115deg, transparent 22%, rgba(255, 176, 228, 0.5) 38%, rgba(150, 214, 255, 0.5) 50%, rgba(182, 255, 206, 0.45) 62%, transparent 78%) var(--mx) var(--my) / 260% 260%,
+  linear-gradient(145deg, #edf1f5, #ffffff 35%, #d5dce6 60%, #f6f8fa 80%, #ccd5e0); }
+.tier-rare .foil { background:
+  linear-gradient(115deg, transparent 28%, rgba(255, 255, 255, 0.85) 46%, transparent 62%) var(--mx) var(--my) / 260% 260%,
+  radial-gradient(circle at 30% 20%, #fff6d6, transparent 55%),
+  linear-gradient(145deg, #ffeeb5, #f0c14f 30%, #fff1c7 50%, #cf9420 72%, #f7d986); }
+.tier-epic .foil { background:
+  repeating-linear-gradient(120deg, rgba(255, 255, 255, 0) 0 9px, rgba(255, 255, 255, 0.3) 9px 11px),
+  linear-gradient(115deg, #ff86d6, #8fd3ff, #9dffb6, #ffef80, #ffae7e, #c995ff, #ff86d6) var(--mx) var(--my) / 320% 320%; }
+.tier-legendary .foil {
+  background:
+    radial-gradient(ellipse at 22% 78%, rgba(24, 12, 48, 0.75), transparent 50%),
+    radial-gradient(ellipse at 80% 18%, rgba(24, 12, 48, 0.6), transparent 46%),
+    radial-gradient(circle at var(--mx) var(--my), rgba(255, 255, 255, 0.35), transparent 42%),
+    conic-gradient(from var(--spin) at 55% 45%, #ff4fd8, #7a5cff, #00d4ff, #3dffb5, #ffe65c, #ff8a3d, #ff4fd8),
+    #1a1230;
+  animation: spin 16s linear infinite;
+}
+
+/* Glitter: three offset grids of tiny sparkles that twinkle while you hover. */
+.glitter { opacity: 0; transition: opacity 0.4s; }
+.glitter, .glitter::after { background:
+  radial-gradient(circle, rgba(255, 255, 255, 0.95) 0 0.8px, transparent 1.3px) 0 0 / 7px 9px,
+  radial-gradient(circle, rgba(255, 255, 255, 0.85) 0 0.6px, transparent 1.1px) 3px 4px / 11px 7px,
+  radial-gradient(circle, rgba(255, 244, 205, 0.95) 0 1.1px, transparent 1.6px) 5px 2px / 13px 15px; }
+.glitter::after { content: ''; position: absolute; inset: 0; background-position: 4px 6px, 8px 1px, 1px 9px; opacity: 0; }
+.got.tier-rare .glitter { opacity: 0.35; }
+.got.tier-epic .glitter { opacity: 0.6; }
+.got.tier-legendary .glitter { opacity: 0.85; }
+.got .sticker.lift .glitter, .got .sticker.big .glitter { opacity: 1; }
+.got .sticker.lift .glitter::after, .got .sticker.big .glitter::after { animation: twinkle 0.9s steps(2) infinite; }
+
+/* Glare that follows the pointer, and an idle light sweep now and then. */
+.shine { background: radial-gradient(circle at var(--mx) var(--my), rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0) 55%); opacity: 0; transition: opacity 0.3s; mix-blend-mode: soft-light; }
+.got .sticker.lift .shine, .got .sticker.big .shine { opacity: 1; }
+.sweep { overflow: hidden; }
+.got .sweep::before { content: ''; position: absolute; inset: -50%; background: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, 0.6) 50%, transparent 58%); transform: translateX(-70%); animation: sweep 8s ease-in-out infinite; animation-delay: calc(var(--i, 0) * 0.7s); }
+
+/* The animated emoji */
+.art { position: absolute; inset: 15%; display: grid; place-items: center; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.25)); }
+.art > svg { position: absolute; inset: 0; }
+.art-fallback { font-size: calc(var(--size) * 0.5); line-height: 1; }
+.art.ready .art-fallback { display: none; }
+.got .sticker.lift .art { transform: scale(1.06); transition: transform 0.3s; }
+
+/* Locked: an empty spot on the backing sheet, with a faded preview that wakes up on hover. */
+.locked .sticker { filter: none; }
+.locked .sticker-cut { background: transparent; border: 2px dashed var(--line-2); }
+.locked .foil { inset: 4px; background: repeating-linear-gradient(135deg, transparent 0 7px, color-mix(in srgb, var(--line) 80%, transparent) 7px 8px); }
+.locked .glitter, .locked .sweep, .locked .flap { display: none; }
+.locked .art { filter: grayscale(1) contrast(0.85); opacity: 0.45; transition: filter 0.4s, opacity 0.4s; }
+.locked .sticker.lift .art, .locked .sticker.big .art { filter: grayscale(0.3); opacity: 0.85; }
+.lock-chip { position: absolute; right: -5px; bottom: -5px; width: 28px; height: 28px; border-radius: 999px; background: var(--card); border: 1px solid var(--line-2); display: grid; place-items: center; color: var(--ink-2); box-shadow: var(--shadow); }
+.lock-chip .ic { width: 14px; height: 14px; stroke-width: 2.4; }
+
+/* Next up */
+.badge.next .sticker-cut { border-color: color-mix(in srgb, var(--c-new) 60%, var(--line-2)); }
+.badge.next::before { content: ''; position: absolute; top: 8px; left: 50%; width: 112px; height: 112px; margin-left: -56px; border-radius: 30px; background: radial-gradient(circle, color-mix(in srgb, var(--accent) 45%, transparent), transparent 70%); animation: glow 2.6s ease-in-out infinite; pointer-events: none; }
+.next-tag { position: absolute; top: 0; left: 50%; transform: translateX(-50%); z-index: 2; font: 800 10.5px/1 var(--round); letter-spacing: 0.06em; text-transform: uppercase; padding: 5px 9px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); white-space: nowrap; }
+
+/* Progress toward a locked sticker */
+.prog { width: min(120px, 90%); height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; margin-top: 6px; }
+.prog i { display: block; height: 100%; width: calc(var(--p) * 100%); border-radius: inherit; background: linear-gradient(90deg, var(--c-new), var(--accent)); }
+.prog-label { font-size: 12px; font-weight: 700; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+/* A sticker earned since the last visit slaps on. */
+.badge.just-earned .sticker { animation: slap 0.8s cubic-bezier(0.2, 1.4, 0.4, 1) 0.4s both; }
+
+/* Detail view */
+.badge-dialog { border: 0; padding: 0; border-radius: 28px; background: var(--card); color: var(--ink); width: min(380px, calc(100vw - 32px)); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.35); }
+.badge-dialog::backdrop { background: rgba(10, 12, 10, 0.55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.bd-inner { display: grid; justify-items: center; text-align: center; gap: 8px; padding: 22px 24px 22px; }
+.bd-stage { padding: 22px; touch-action: none; }
+.sticker.big { --size: 200px; --rim: 10px; --rad: 44px; cursor: grab; }
+.sticker.big .lock-chip { width: 40px; height: 40px; right: -8px; bottom: -8px; }
+.sticker.big .lock-chip .ic { width: 18px; height: 18px; }
+.got .sticker.big.intro { animation: peel-intro 1.5s cubic-bezier(0.3, 0.9, 0.3, 1) 0.3s both; }
+.badge-dialog h2 { font: 800 24px/1.15 var(--round); }
+.bd-hint { color: var(--ink-2); font-size: 15px; }
+.bd-state { margin-top: 6px; }
+.bd-state.got { display: flex; gap: 6px; align-items: center; color: var(--ok-ink); font-weight: 700; }
+.bd-state.locked { display: grid; justify-items: center; gap: 6px; width: 100%; }
+.bd-state.locked .prog { width: 70%; height: 8px; }
+.bd-state.locked p { display: flex; gap: 6px; align-items: center; color: var(--ink-2); font-size: 14px; }
+.bd-close { width: 100%; margin-top: 12px; }
+
+@keyframes spin { to { --spin: 360deg; } }
+@keyframes twinkle { 50% { opacity: 1; } }
+@keyframes sweep { 0%, 78% { transform: translateX(-70%); } 100% { transform: translateX(70%); } }
+@keyframes glow { 50% { opacity: 0.35; transform: scale(0.92); } }
+@keyframes slap { 0% { transform: scale(1.8) rotate(-14deg); opacity: 0; } 60% { transform: scale(0.94) rotate(2deg); opacity: 1; } 100% { transform: none; } }
+@keyframes peel-intro { 0% { --peel: 0px; } 45% { --peel: 70px; } 100% { --peel: 34px; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .tier-legendary .foil, .got .sweep::before, .badge.next::before, .glitter::after, .badge.just-earned .sticker { animation: none !important; }
+  .sticker { transition: none; }
+}
 
 /* ---------- Charts ---------- */
 .chart { position: relative; width: 100%; touch-action: pan-y; }

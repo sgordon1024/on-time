@@ -1,6 +1,7 @@
 import { icon, LOGO } from './icons.js';
 import * as S from './score.js';
 import { rateChart, missedChart, utilChart } from './charts.js';
+import { badgeGrid, wireBadges } from './badges.js';
 
 const app = document.getElementById('app');
 const KEY_STORE = 'ontime.key.v1';
@@ -727,15 +728,10 @@ function renderOwner(data) {
         </div>
       </section>
 
-      <section class="card badges span-2" aria-labelledby="badges-h">
-        <div class="card-head"><h2 id="badges-h">${icon('trophy')}Badges</h2><span class="count">${got} of ${badges.length}</span></div>
-        ${nextBadge ? `<p class="muted next-badge">Next up: <b>${esc(nextBadge.name)}</b>. ${esc(nextBadge.hint)}.</p>` : ''}
-        <ul class="badge-grid">${badges.map((b) => `
-          <li class="badge${b.got ? ' got' : ''}">
-            <span class="badge-icon">${icon(b.icon)}${b.got ? '' : `<span class="badge-lock">${icon('lock')}</span>`}</span>
-            <b>${esc(b.name)}</b><span class="muted">${esc(b.hint)}</span>
-            <span class="sr-only">${b.got ? 'Earned' : 'Locked'}</span>
-          </li>`).join('')}</ul>
+      <section class="card badges span-2" id="badges" aria-labelledby="badges-h">
+        <div class="card-head"><h2 id="badges-h">${icon('trophy')}Badges</h2><span class="count">${got} of ${badges.length} collected</span></div>
+        ${nextBadge ? `<p class="muted next-badge">Next up: <b>${esc(nextBadge.name)}</b>. ${esc(nextBadge.hint)}${nextBadge.progress ? `. You're at ${esc(nextBadge.progress.label.replace(/ in a row$/, ''))}` : ''}.</p>` : ''}
+        ${badgeGrid(badges)}
       </section>
 
       <section class="card span-2" aria-labelledby="trend-h">
@@ -772,10 +768,13 @@ function renderOwner(data) {
       </section>
 
     </main>
-    <footer class="foot">As of ${S.shortDate(data.asOf)}, ${data.asOf.slice(0, 4)}. ${esc(data.sourceLabel || '')}</footer>`;
+    <footer class="foot">As of ${S.shortDate(data.asOf)}, ${data.asOf.slice(0, 4)}. ${esc(data.sourceLabel || '')}<br><span class="credit">Badge animations: <a href="https://googlefonts.github.io/noto-emoji-animation/" target="_blank" rel="noopener">Noto Emoji</a> by Google, CC BY 4.0.</span></footer>`;
 
   rateChart(document.getElementById('rate-chart'), data);
   missedChart(document.getElementById('missed-chart'), data);
+  wireBadges(document.getElementById('badges'), badges, {
+    onNew: (list) => setTimeout(() => toast(`${icon('trophy')} New sticker: <b>${list.map((b) => esc(b.name)).join(', ')}</b>`), 900),
+  });
   if (data.utilization) utilChart(document.getElementById('util-chart'), data);
   animateIn();
   wirePush(data);

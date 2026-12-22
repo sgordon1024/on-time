@@ -123,23 +123,31 @@ function perfectMonth(list) {
   return Object.values(byMonth).some((m) => m.length >= 4 && m.every((c) => c.submitted && c.onTime));
 }
 
+// Badges are stickers. Each has an animated emoji (Google Noto, CC BY 4.0), a rarity tier,
+// and, while locked, how close it is.
 export function badges(data, list) {
   const best = bestStreak(list);
+  const streak = currentStreak(list);
   const finals = data.quarters.filter((q) => q.final && q.quarter >= quarterOf(data.routineStart));
   const bestBefore = BEST_BEFORE(data);
-  return [
-    { id: 'fresh', icon: 'sparkle', name: 'Fresh start', hint: 'First on-time card on the Friday routine', got: list.some((c) => c.onRoutine && c.onTime) },
-    { id: 'early', icon: 'sun', name: 'Early bird', hint: 'In 2 or more days before the deadline', got: list.some((c) => c.onTime && c.daysEarly >= 2) },
-    { id: 'time', icon: 'hourglass', name: 'Time traveler', hint: 'In before the week even started', got: list.some((c) => c.onTime && c.beforeWeek) },
-    { id: 'monthend', icon: 'calendar', name: 'Month-end ready', hint: 'A month-end card in early', got: list.some((c) => c.onTime && c.monthEnd && c.daysEarly >= 1) },
-    { id: 'three', icon: 'flame', name: 'Hat trick', hint: '3 on time in a row', got: best >= 3 },
-    { id: 'five', icon: 'zap', name: 'High five', hint: '5 on time in a row', got: best >= 5 },
-    { id: 'month', icon: 'star', name: 'Perfect month', hint: 'Every card in a month on time', got: perfectMonth(list) },
-    { id: 'ten', icon: 'rocket', name: 'Double digits', hint: '10 on time in a row', got: best >= 10 },
-    { id: 'best', icon: 'trend', name: 'Personal best', hint: `A full quarter above ${bestBefore}%`, got: finals.some((q) => q.rate > bestBefore) },
-    { id: 'goal', icon: 'target', name: 'Goal hit', hint: `A full quarter at ${data.goal}% or more`, got: finals.some((q) => q.rate >= data.goal) },
-    { id: 'perfect', icon: 'trophy', name: 'Perfect quarter', hint: 'A full quarter at 100%', got: finals.some((q) => q.rate >= 100) },
+  const q = data.quarters[data.quarters.length - 1];
+  const qName = q ? q.quarter.replace(/\d{4}-Q(\d)/, 'Q$1') : '';
+  const inARow = (n) => ({ now: Math.min(streak, n), of: n, label: `${streak} of ${n} in a row` });
+  const rateTo = (target) => (q ? { now: Math.min(q.rate, target), of: target, label: `${qName} so far: ${Number.isInteger(q.rate) ? q.rate : q.rate.toFixed(1)}%` } : null);
+  const all = [
+    { id: 'fresh', emoji: '1f331', char: '🌱', tier: 'common', name: 'Fresh start', hint: 'First on-time card on the Friday routine', got: list.some((c) => c.onRoutine && c.onTime) },
+    { id: 'early', emoji: '1f413', char: '🐓', tier: 'common', name: 'Early bird', hint: 'In 2 or more days before the deadline', got: list.some((c) => c.onTime && c.daysEarly >= 2) },
+    { id: 'time', emoji: '23f3', char: '⏳', tier: 'rare', name: 'Time traveler', hint: 'In before the week even started', got: list.some((c) => c.onTime && c.beforeWeek) },
+    { id: 'monthend', emoji: '1f31d', char: '🌝', tier: 'rare', name: 'Month-end ready', hint: 'A month-end card in early', got: list.some((c) => c.onTime && c.monthEnd && c.daysEarly >= 1) },
+    { id: 'three', emoji: '1f525', char: '🔥', tier: 'rare', name: 'Hat trick', hint: '3 on time in a row', got: best >= 3, progress: inARow(3) },
+    { id: 'five', emoji: '1f64c', char: '🙌', tier: 'epic', name: 'High five', hint: '5 on time in a row', got: best >= 5, progress: inARow(5) },
+    { id: 'month', emoji: '1f31f', char: '🌟', tier: 'epic', name: 'Perfect month', hint: 'Every card in a month on time', got: perfectMonth(list) },
+    { id: 'ten', emoji: '1f680', char: '🚀', tier: 'epic', name: 'Double digits', hint: '10 on time in a row', got: best >= 10, progress: inARow(10) },
+    { id: 'best', emoji: '1f4aa', char: '💪', tier: 'epic', name: 'Personal best', hint: `A full quarter above ${bestBefore}%`, got: finals.some((x) => x.rate > bestBefore), progress: rateTo(Math.ceil(bestBefore + 0.1)) },
+    { id: 'goal', emoji: '1f3af', char: '🎯', tier: 'legendary', name: 'Goal hit', hint: `A full quarter at ${data.goal}% or more`, got: finals.some((x) => x.rate >= data.goal), progress: rateTo(data.goal) },
+    { id: 'perfect', emoji: '1f3c6', char: '🏆', tier: 'legendary', name: 'Perfect quarter', hint: 'A full quarter at 100%', got: finals.some((x) => x.rate >= 100), progress: rateTo(100) },
   ];
+  return all.map((b) => (b.got ? { ...b, progress: null } : b));
 }
 
 // The quarter the routine started in, and the best finished quarter before it.
