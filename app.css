@@ -15,6 +15,7 @@
   --ok-ink: #3f6a06;
   --late-ink: #b3261e;
   --late-wash: rgba(179, 38, 30, 0.08);
+  --todo-ink: #a3460c;
   --gold: #f2b400;
   --flame-a: #ffb627;
   --flame-b: #ff5b1f;
@@ -43,6 +44,7 @@
     --ok-ink: #a6d65a;
     --late-ink: #ff8a80;
     --late-wash: rgba(255, 138, 128, 0.1);
+    --todo-ink: #ffab73;
     --shadow: none;
   }
 }
@@ -123,6 +125,15 @@ h1, h2, h3, p { margin: 0; }
 .brand { display: flex; align-items: center; gap: 10px; font: 800 20px var(--round); letter-spacing: -0.01em; }
 .brand .logo { width: 34px; height: 34px; border-radius: 9px; }
 .actions { display: flex; gap: 8px; align-items: center; }
+.brand span, .chip-btn { white-space: nowrap; }
+@media (max-width: 420px) {
+  .top { gap: 8px; }
+  .brand { font-size: 18px; gap: 8px; }
+  .brand .logo { width: 30px; height: 30px; }
+  .actions { gap: 6px; }
+  .top .chip-btn { padding: 0 10px; font-size: 13px; }
+  .top .icon-btn { width: 38px; height: 38px; }
+}
 
 .grid {
   display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px;
@@ -416,7 +427,20 @@ body[data-view="manager"] .card h2 { font-family: var(--font); letter-spacing: -
 .push-head .big { width: 40px; height: 40px; padding: 9px; border-radius: 12px; background: var(--wash); color: var(--ok-ink); }
 .push-head p { font-size: 14px; margin-top: 2px; }
 .push-body { margin-top: 14px; display: grid; gap: 10px; }
+.push-body { max-width: 420px; }
 .push-body .btn { width: 100%; }
+#pings:focus { outline: none; }
+.ping-list { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 6px; }
+.ping-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 12px; border-radius: 14px; background: var(--bg); flex-wrap: wrap; }
+.ping-row.open { background: color-mix(in srgb, var(--c-orange) 10%, transparent); }
+.ping-main { display: grid; gap: 2px; min-width: 0; flex: 1 1 220px; }
+.ping-main > span { font-size: 14.5px; }
+.ping-main .ping-when { font-size: 13px; }
+.ping-go { justify-self: start; margin-top: 8px; }
+.ping-empty { padding: 4px 0; font-size: 14px; }
+.pill.todo { color: var(--todo-ink); background: color-mix(in srgb, var(--c-orange) 16%, transparent); }
+.bell-btn { position: relative; }
+.bell-btn .dot { position: absolute; top: 6px; right: 7px; width: 10px; height: 10px; border-radius: 999px; background: var(--c-orange); box-shadow: 0 0 0 2px var(--card); }
 .push-on { display: flex; align-items: center; gap: 8px; color: var(--ok-ink); font-weight: 700; }
 .steps { font-size: 14.5px; line-height: 1.6; color: var(--ink-2); }
 .steps b { color: var(--ink); }

@@ -170,13 +170,13 @@ export function celebration(data) {
   return {
     owner: {
       title: streak > 1 ? `${streak} in a row!` : 'Timecard in!',
-      body: `${range(last.start, last.end)} is in, ${early}. +${xp} XP.`,
-      url: './', tag: `card-${last.start}`,
+      body: `${range(last.start, last.end)} is in, ${early}. +${xp} XP. Nothing else to do.`,
+      url: './', tag: `card-${last.start}`, kind: 'celebration', card: last.start,
     },
     manager: {
       title: `${name}'s timecard is in`,
-      body: `${range(last.start, last.end)}, ${early}. On-time streak: ${streak} in a row.`,
-      url: './', tag: `card-${last.start}`,
+      body: `${range(last.start, last.end)}, ${early}. On-time streak: ${streak} in a row. Nothing needed from you.`,
+      url: './', tag: `card-${last.start}`, kind: 'celebration', card: last.start,
     },
   };
 }

@@ -1,5 +1,5 @@
 // On Time service worker: works offline, keeps data fresh, shows pings.
-const CACHE = 'ontime-v4';
+const CACHE = 'ontime-v5';
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'score.js', 'charts.js', 'icons.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/apple-touch-icon.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -33,23 +33,49 @@ self.addEventListener('fetch', (e) => {
   }));
 });
 
+// Reminders (kind 'reminder') put a 1 on the app icon. When a card goes in (kind 'celebration'),
+// the reminders for it are cleared from the phone and so is the icon badge.
 self.addEventListener('push', (e) => {
   let msg = {};
   try { msg = e.data ? e.data.json() : {}; } catch { msg = { body: e.data && e.data.text() }; }
-  e.waitUntil(self.registration.showNotification(msg.title || 'On Time', {
-    body: msg.body || 'A timecard just went in.',
-    icon: 'icons/icon-192.png',
-    badge: 'icons/icon-192.png',
-    tag: msg.tag || 'ontime',
-    data: { url: msg.url || './' },
-  }));
+  e.waitUntil((async () => {
+    if (msg.kind === 'celebration') { await clearReminders(); await setBadge(0); }
+    if (msg.kind === 'reminder') await setBadge(1);
+    await self.registration.showNotification(msg.title || 'On Time', {
+      body: msg.body || 'Open On Time to see what changed.',
+      icon: 'icons/icon-192.png',
+      badge: 'icons/icon-192.png',
+      tag: msg.tag || 'ontime',
+      data: { url: msg.url || './', kind: msg.kind || 'note' },
+    });
+  })());
 });
 
+async function clearReminders() {
+  try {
+    for (const n of await self.registration.getNotifications()) if ((n.tag || '').startsWith('due-')) n.close();
+  } catch { /* not supported here */ }
+}
+
+async function setBadge(n) {
+  try {
+    if (n) await self.navigator.setAppBadge?.(n);
+    else await self.navigator.clearAppBadge?.();
+  } catch { /* not supported here */ }
+}
+
+// A tap opens the app at the place the ping points to (a reminder opens the Submit button).
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const target = new URL(e.notification.data && e.notification.data.url || './', self.registration.scope).href;
-  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
-    for (const c of list) if (c.url.startsWith(self.registration.scope) && 'focus' in c) return c.focus();
+  e.waitUntil((async () => {
+    const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const c of list) {
+      if (c.url.startsWith(self.registration.scope) && 'focus' in c) {
+        c.postMessage({ type: 'open', url: target });
+        return c.focus();
+      }
+    }
     return self.clients.openWindow(target);
-  }));
+  })());
 });

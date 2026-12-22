@@ -4,7 +4,7 @@ A small home-screen app for keeping timecards on time: streaks, XP, badges and a
 
 - **Locked by passphrase.** The data in `data/vault.json` is encrypted (AES-GCM, key from PBKDF2-SHA256). Each passphrase opens one view. The app remembers the key on the device until you lock it.
 - **Installable.** Add it to the Home Screen on iPhone or Android and it runs like an app, offline too.
-- **Pings.** Opt in from the app to get a notification when a card goes in. A small Cloudflare Worker (`worker/`) stores push subscriptions and sends Web Push (RFC 8291 and RFC 8292, WebCrypto only).
+- **Pings.** Opt in from the app. The owner gets reminders only in the 2 days before a card is due, and only while it isn't in (10 AM and 6 PM, at most 4 a week). Both views get one ping when a card goes in. Every ping says what to do; a reminder opens straight to the Submit button. The app lists recent pings as To do, Done or No action needed, puts a 1 on the app icon while a card needs submitting, and clears old reminders once the card is in. A small Cloudflare Worker (`worker/`) stores push subscriptions and sends Web Push (RFC 8291 and RFC 8292, WebCrypto only).
 
 ## Update the data
 

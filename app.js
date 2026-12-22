@@ -200,14 +200,143 @@ const pushSupported = 'serviceWorker' in navigator && 'PushManager' in window &&
 
 function pushCard(data, copy) {
   if (!data.push) return '';
-  return `<section class="card push" id="push" aria-labelledby="push-h">
-      <div class="push-head">${icon('bell', 'big')}<div><h2 id="push-h">${copy.title}</h2><p class="muted">${copy.body}</p></div></div>
+  return `<section class="card push span-2" id="pings" aria-labelledby="pings-h" tabindex="-1">
+      <div class="push-head">${icon('bell', 'big')}<div><h2 id="pings-h">Pings</h2><p class="muted">${copy}</p></div></div>
+      <ol class="ping-list" aria-label="Recent pings"></ol>
       <div class="push-body"></div>
     </section>`;
 }
 
+// A bell in the header that jumps to the pings list. A dot means a ping still needs you.
+const pingsButton = (data) => (data.push ? `<button class="icon-btn bell-btn" data-act="pings" aria-label="Pings">${icon('bell')}<span class="dot" hidden></span></button>` : '');
+
+// ---------- Pings list ----------
+
+let pingLog = null; // newest first, from the helper
+
+async function loadPings(data) {
+  if (!data.push) return;
+  try {
+    const res = await fetch(`${data.push.url}/pings`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ audience: data.view, token: data.push.token }),
+    });
+    if (!res.ok) throw new Error(String(res.status));
+    pingLog = (await res.json()).pings || [];
+  } catch {
+    if (!pingLog) pingLog = 'error';
+  }
+  drawPings(data);
+}
+
+// A reminder is done once its card is in (submitted, marked from the phone, or an older card).
+function reminderDone(data, start) {
+  const c = S.cards(data).find((x) => x.start === start);
+  if (c && c.submitted) return true;
+  if (data.next && data.next.start === start) return markedSubmitted(data);
+  return !data.next || start < data.next.start;
+}
+
+const pingWhen = (iso) => new Date(iso).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+function drawPings(data) {
+  const el = document.querySelector('#pings .ping-list');
+  const bell = document.querySelector('[data-act="pings"]');
+  if (!el || pingLog === null) return;
+  if (pingLog === 'error') {
+    el.innerHTML = '<li class="ping-empty muted">Couldn\'t load pings. Check your connection.</li>';
+    return;
+  }
+  // One row per reminded card (the newest reminder, with a count), and one per celebration.
+  const rows = [];
+  const byCard = new Map();
+  for (const p of pingLog) {
+    if (p.kind === 'reminder') {
+      if (byCard.has(p.card)) { byCard.get(p.card).times++; continue; }
+      const row = { ...p, times: 1 };
+      byCard.set(p.card, row);
+      rows.push(row);
+    } else rows.push(p);
+  }
+  let todo = 0;
+  el.innerHTML = rows.slice(0, 8).map((p) => {
+    const reminder = p.kind === 'reminder';
+    const open = reminder && !reminderDone(data, p.card);
+    if (open) todo++;
+    const pill = !reminder
+      ? `<span class="pill next">${icon('check')}No action needed</span>`
+      : open ? `<span class="pill todo">${icon('alert')}To do</span>` : `<span class="pill ok">${icon('checkCircle')}Done</span>`;
+    const card = reminder && [...S.cards(data), data.next].find((c) => c && c.start === p.card);
+    const what = !reminder || open ? esc(p.body) : `${card ? S.range(card.start, card.end) : 'That card'} is in. Nothing to do.`;
+    const sent = `${pingWhen(p.at)}${p.times > 1 ? ` · sent ${p.times} times` : ''}`;
+    return `<li class="ping-row${open ? ' open' : ''}">
+        <div class="ping-main"><b>${esc(p.title)}</b><span>${what}</span><span class="muted ping-when">${sent}</span>
+          ${open ? `<button type="button" class="btn primary ping-go" data-go="status">${icon('next')}<span>Submit it</span></button>` : ''}</div>
+        <div class="ping-side">${pill}</div>
+      </li>`;
+  }).join('') || `<li class="ping-empty muted">No pings yet. ${data.view === 'owner'
+    ? 'You only get one if a card isn\'t in by the day before it\'s due, and one when a card goes in.'
+    : 'You\'ll get one each time a card goes in.'}</li>`;
+  el.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => arrive(`#${b.dataset.go}`)));
+  if (bell) {
+    bell.querySelector('.dot').hidden = !todo;
+    bell.setAttribute('aria-label', todo ? `Pings, ${todo} to do` : 'Pings');
+  }
+}
+
+// ---------- Icon badge and old reminders ----------
+
+// A 1 on the app icon only while a card needs submitting and pings are going out.
+function syncBadge(on) {
+  try {
+    const p = on ? navigator.setAppBadge?.(1) : navigator.clearAppBadge?.();
+    p?.catch?.(() => {});
+  } catch { /* not supported here */ }
+}
+
+// Once the card is in, reminders still sitting on the phone are out of date: remove them.
+async function clearReminderPings() {
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    if (!reg) return;
+    for (const n of await reg.getNotifications()) if ((n.tag || '').startsWith('due-')) n.close();
+  } catch { /* not supported here */ }
+}
+
+// ---------- Arriving from a ping ----------
+
+let current = null;
+
+function arrive(hash) {
+  if (!hash) return;
+  if (!current) return;
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  const smooth = reduceMotion ? 'auto' : 'smooth';
+  if (hash === '#status' && current.view === 'owner') {
+    const card = document.getElementById('status') || document.getElementById('ld');
+    if (!card) return;
+    card.scrollIntoView({ block: 'start', behavior: smooth });
+    if (submitState(current).level === 'done') toast(`${icon('checkCircle')} <b>All set.</b> That card is already in.`);
+    else card.querySelector('.submit-btn')?.focus({ preventScroll: true });
+  } else if (hash === '#pings' || hash === '#status') {
+    const el = document.getElementById('pings');
+    if (!el) return;
+    el.scrollIntoView({ block: 'start', behavior: smooth });
+    el.focus({ preventScroll: true });
+  }
+}
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    if (!e.data || e.data.type !== 'open') return;
+    const hash = new URL(e.data.url).hash;
+    if (current) arrive(hash);
+    else if (hash) history.replaceState(null, '', hash); // still locked: go there after unlock
+  });
+}
+
 async function wirePush(data) {
-  const el = document.querySelector('#push .push-body');
+  const el = document.querySelector('#pings .push-body');
   if (!el) return;
   if (isIOS && !standalone) {
     el.innerHTML = `<p class="steps">Add On Time to your Home Screen first. Tap ${icon('share', 'inline')} <b>Share</b> (in Safari's ··· menu on newer iPhones), then ${icon('plusSquare', 'inline')} <b>Add to Home Screen</b>. Open it from there and turn pings on.</p>`;
@@ -247,7 +376,7 @@ async function wirePush(data) {
         });
         if (!res.ok) throw new Error(String(res.status));
         draw(true);
-        toast(`${icon('bell')} You'll get a ping when a card goes in.`);
+        toast(`${icon('bell')} ${data.view === 'owner' ? "Pings are on. Reminders only come if a card isn't in." : "Pings are on. You'll get one when a card goes in."}`);
       } else {
         const sub = await reg.pushManager.getSubscription();
         if (sub) {
@@ -536,6 +665,8 @@ function ring(rate, goal, size = 132) {
 function renderOwner(data) {
   const st = submitState(data);
   startTicker(data);
+  syncBadge(['warn', 'critical', 'late'].includes(st.level));
+  if (st.level === 'done') clearReminderPings();
   if (st.level === 'late') { renderLockdown(data); return; }
   document.body.dataset.view = 'owner';
   const list = S.cards(data);
@@ -555,7 +686,7 @@ function renderOwner(data) {
   const nextQ = nextQuarter(q.quarter);
 
   app.innerHTML = `
-    ${header(data, `<button class="chip-btn" data-act="preview">${icon('eye')}<span>${esc(data.manager)}'s view</span></button><button class="icon-btn" data-act="lock" aria-label="Lock">${icon('lock')}</button>`)}
+    ${header(data, `<button class="chip-btn" data-act="preview">${icon('eye')}<span>${esc(data.manager)}'s view</span></button>${pingsButton(data)}<button class="icon-btn" data-act="lock" aria-label="Lock">${icon('lock')}</button>`)}
     <main class="grid">
       ${statusCard(data, st)}
       <section class="card hero-streak span-2" aria-labelledby="streak-h">
@@ -634,7 +765,7 @@ function renderOwner(data) {
         })()}</ul>
       </section>` : ''}
 
-      ${pushCard(data, { title: 'Celebrate on your phone', body: 'Get a ping with your streak and XP each time a card goes in.' })}
+      ${pushCard(data, 'Reminders come only in the 2 days before a card is due, and only if it isn\'t in yet. You get one more when it goes in.')}
       <section class="card span-2" aria-labelledby="log-h">
         <div class="card-head"><h2 id="log-h">${icon('calendar')}Cards</h2><span class="count">${stats.onTime} of ${stats.cards} on time since ${S.shortDate(data.routineStart)}</span></div>
         ${cardLog(data, list, { xp })}
@@ -651,6 +782,8 @@ function renderOwner(data) {
   wireSubmit(data, document.getElementById('status'));
   app.querySelector('[data-act="lock"]').addEventListener('click', lock);
   app.querySelector('[data-act="preview"]').addEventListener('click', () => renderManager(data.managerPreview, { preview: data }));
+  app.querySelector('[data-act="pings"]')?.addEventListener('click', () => arrive('#pings'));
+  drawPings(data);
   const last = xp.filter((l) => l.xp).slice(-1)[0];
   if (last) celebrateNew('owner', list, `${icon('flame')} <b>${streak} in a row!</b> +${last.xp} XP`);
 }
@@ -672,7 +805,7 @@ function renderManager(data, { preview = null } = {}) {
 
   app.innerHTML = `
     ${preview ? `<div class="preview-bar"><button class="chip-btn" data-act="back">${icon('back')}<span>Back</span></button><span>This is what ${esc(preview.manager)} sees</span></div>` : ''}
-    ${header(data, preview ? '' : `<button class="icon-btn" data-act="lock" aria-label="Lock">${icon('lock')}</button>`)}
+    ${header(data, preview ? '' : `${pingsButton(data)}<button class="icon-btn" data-act="lock" aria-label="Lock">${icon('lock')}</button>`)}
     <main class="grid">
       <section class="card hero-rate span-2" aria-labelledby="rate-h">
         <p class="eyebrow">${esc(data.person)} · timecards</p>
@@ -728,7 +861,7 @@ function renderManager(data, { preview = null } = {}) {
         ${cardLog(data, list)}
       </section>
 
-      ${preview ? '' : pushCard(data, { title: 'Get a ping', body: `A quick notification each time ${esc(first)}'s timecard goes in.` })}
+      ${preview ? '' : pushCard(data, `One ping each time ${esc(first)}'s timecard goes in. Nothing for you to do.`)}
     </main>
     <footer class="foot">As of ${S.shortDate(data.asOf)}, ${data.asOf.slice(0, 4)}. ${esc(data.sourceLabel || '')}</footer>`;
 
@@ -739,7 +872,10 @@ function renderManager(data, { preview = null } = {}) {
     return;
   }
   wirePush(data);
+  syncBadge(false);
   app.querySelector('[data-act="lock"]').addEventListener('click', lock);
+  app.querySelector('[data-act="pings"]')?.addEventListener('click', () => arrive('#pings'));
+  drawPings(data);
   const done = S.submitted(list).filter((c) => c.onTime);
   const last = done[done.length - 1];
   if (last) celebrateNew('manager', list, `${icon('checkCircle')} New card in: <b>${S.range(last.start, last.end)}</b>, ${last.daysEarly > 0 ? `${plural(last.daysEarly, 'day')} early` : 'on time'}`);
@@ -753,11 +889,21 @@ function animateIn() {
 }
 
 function render(data) {
+  current = data;
   if (data.view === 'owner') {
     renderOwner(data);
-    refreshLive(data);
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshLive(data); });
-  } else renderManager(data);
+    // Wait briefly for the live status, so a tapped reminder lands on the right state.
+    Promise.race([refreshLive(data), new Promise((r) => setTimeout(r, 2500))]).then(() => arrive(location.hash));
+  } else {
+    renderManager(data);
+    arrive(location.hash);
+  }
+  loadPings(data);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    if (data.view === 'owner') refreshLive(data);
+    loadPings(data);
+  });
 }
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

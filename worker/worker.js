@@ -5,8 +5,12 @@
 // POST /status       { audience: 'owner', token, action: 'get' | 'mark', start }   from the owner's app
 // POST /status       Authorization: Bearer ADMIN_TOKEN   { action: 'set', card, submitted, streak }
 // POST /notify       Authorization: Bearer ADMIN_TOKEN   { messages: { owner: {...}, manager: {...} } }
+// POST /pings        { audience, token }   the pings this audience was sent, newest first
 // GET  /health
 // Cron (hourly): in the last 2 days before the deadline, pings the owner at REMIND_HOURS local time if the card isn't in.
+//
+// A message is { title, body, url, tag, kind, card }. kind is 'reminder' (something to do), 'celebration'
+// (a card went in, nothing to do) or 'test' (not logged). card is the card's start date.
 //
 // Secrets (wrangler secret put): ADMIN_TOKEN, TOKEN_OWNER, TOKEN_MANAGER, VAPID_PRIVATE (base64url d)
 // Vars (wrangler.toml): VAPID_PUBLIC, VAPID_SUBJECT, ALLOWED_ORIGINS, TIMEZONE, REMIND_HOURS
@@ -14,6 +18,7 @@
 import { importEcKeyPair, unb64u, sendPush, b64u } from './webpush.js';
 
 const AUDIENCES = ['owner', 'manager'];
+const LOG_SIZE = 20;
 
 function cors(env, req) {
   const origin = req.headers.get('Origin') || '';
@@ -61,7 +66,16 @@ async function pushTo(env, audience, message) {
     else if (status === 404 || status === 410) { await env.SUBS.delete(name); result.removed++; }
     else result.failed++;
   }
+  if (result.sent && message.kind !== 'test') await logPing(env, audience, message);
   return result;
+}
+
+// Keeps the last LOG_SIZE pings per audience so the app can list them.
+async function logPing(env, audience, message) {
+  const key = `log:${audience}`;
+  const log = JSON.parse((await env.SUBS.get(key)) || '[]');
+  log.push({ at: new Date().toISOString(), title: message.title, body: message.body, kind: message.kind || 'note', card: message.card || null });
+  await env.SUBS.put(key, JSON.stringify(log.slice(-LOG_SIZE)));
 }
 
 // ---------- Dates in the owner's time zone ----------
@@ -95,17 +109,19 @@ export function reminderFor(status, now, tz, hours) {
   const card = range(status.card.start, status.card.end);
   const keep = status.streak ? ` Keep the streak at ${status.streak + 1}.` : '';
   let message = null;
+  // Every reminder names the card, says when it's due and says what to do.
   if (day === addDays(due, -1)) {
     message = slot === 0
-      ? { title: 'Timecard due tomorrow', body: `${card} isn't in yet. It's due tomorrow at midnight.` }
-      : { title: 'Still not in', body: `${card} is due tomorrow at midnight. Submit it tonight.${keep}` };
+      ? { title: 'Timecard due tomorrow', body: `${card} isn't in yet. Tap to submit it.` }
+      : { title: 'Timecard still not in', body: `${card} is due tomorrow at midnight. Tap to submit it.${keep}` };
   } else if (day === due) {
     message = slot === 0
-      ? { title: 'Due tonight', body: `${card} is due at midnight. Submit it now.${keep}` }
-      : { title: `${24 - hour} hours left`, body: `${card} is due at midnight. Don't let it go late.` };
+      ? { title: 'Timecard due tonight', body: `${card} is due at midnight. Tap to submit it.${keep}` }
+      : { title: `Timecard due in ${24 - hour} hours`, body: `${card} is due at midnight. Tap to submit it.` };
   }
   if (!message) return null;
-  return { ...message, url: './', tag: `due-${due}`, key: `sent:${due}:${day}:${hour}` };
+  // Same tag on every reminder for a card, so a newer one replaces the older one on the phone.
+  return { ...message, kind: 'reminder', card: status.card.start, url: './#status', tag: `due-${due}`, key: `sent:${due}:${day}:${hour}` };
 }
 
 export default {
@@ -136,6 +152,13 @@ export default {
       if (typeof body.endpoint !== 'string') return json({ error: 'bad endpoint' }, 400, headers);
       await env.SUBS.delete(await subKey(audience, body.endpoint));
       return json({ ok: true }, 200, headers);
+    }
+
+    if (pathname === '/pings') {
+      const { audience, token } = body;
+      if (!AUDIENCES.includes(audience) || !same(token, tokenFor(env, audience))) return json({ error: 'not allowed' }, 403, headers);
+      const log = JSON.parse((await env.SUBS.get(`log:${audience}`)) || '[]');
+      return json({ ok: true, pings: log.reverse() }, 200, headers);
     }
 
     if (pathname === '/status') {
